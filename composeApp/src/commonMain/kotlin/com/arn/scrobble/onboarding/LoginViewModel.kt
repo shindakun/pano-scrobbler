@@ -2,6 +2,7 @@ package com.arn.scrobble.onboarding
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.arn.scrobble.BuildKonfig
 import com.arn.scrobble.api.AccountType
 import com.arn.scrobble.api.Requesters
 import com.arn.scrobble.api.Scrobblables
@@ -15,6 +16,8 @@ import com.arn.scrobble.api.lastfm.LastFm
 import com.arn.scrobble.api.listenbrainz.ListenBrainz
 import com.arn.scrobble.api.pleroma.Pleroma
 import com.arn.scrobble.api.pleroma.PleromaOauthClientCreds
+import com.arn.scrobble.api.teal.TealBackend
+import com.arn.scrobble.navigation.PanoRoute
 import com.arn.scrobble.utils.PlatformFile
 import com.arn.scrobble.utils.Stuff
 import kotlinx.coroutines.Dispatchers
@@ -42,6 +45,32 @@ class LoginViewModel : ViewModel() {
     val tokenResult = _tokenResult.asStateFlow()
 
     private var tealLoginJob: kotlinx.coroutines.Job? = null
+
+    private val _tealBrowserRoute = MutableSharedFlow<Result<PanoRoute.WebView>>()
+    val tealBrowserRoute = _tealBrowserRoute.asSharedFlow()
+
+    // The verifier stays on the device. Only its hash goes to the service.
+    fun tealBrowserLogin(identifier: String) {
+        viewModelScope.launch {
+            val handle = identifier.trim().removePrefix("@")
+            val result = if (handle.isBlank()) {
+                Result.failure(IllegalArgumentException(getString(Res.string.required_fields_empty)))
+            } else {
+                runCatching {
+                    val verifier = TealBackend.newVerifier()
+                    PanoRoute.WebView(
+                        url = TealBackend.loginUrl(
+                            BuildKonfig.PANOGO_BASE_URL,
+                            handle,
+                            TealBackend.challenge(verifier)
+                        ),
+                        tealVerifier = verifier,
+                    )
+                }
+            }
+            _tealBrowserRoute.emit(result)
+        }
+    }
 
     fun tealLogin(identifier: String, appPassword: String) {
         if (tealLoginJob?.isActive == true) return

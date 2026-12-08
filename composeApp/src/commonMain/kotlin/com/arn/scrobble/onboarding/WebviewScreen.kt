@@ -16,10 +16,12 @@ expect fun WebViewScreen(
     modifier: Modifier = Modifier,
     userAccountTemp: UserAccountTemp? = null,
     pleromaOauthClientCreds: PleromaOauthClientCreds? = null,
+    tealVerifier: String? = null,
     viewModel: WebViewVM = viewModel {
         WebViewVM(
             userAccountTemp,
-            pleromaOauthClientCreds
+            pleromaOauthClientCreds,
+            tealVerifier,
         )
     },
 )

@@ -214,6 +214,18 @@ buildkonfig {
             const = true
         )
 
+        // A Gradle property or local.properties key overrides the service URL.
+        val panogoBaseUrl = (project.findProperty("panogo.baseUrl") as String?)
+            ?: localProperties.getProperty("panogo.baseUrl")
+            ?: "https://pano.shindakun.net"
+
+        buildConfigField(
+            STRING,
+            "PANOGO_BASE_URL",
+            panogoBaseUrl.trimEnd('/'),
+            const = true
+        )
+
     }
 
     targetConfigs {

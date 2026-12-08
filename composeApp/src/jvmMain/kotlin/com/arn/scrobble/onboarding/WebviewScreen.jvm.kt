@@ -37,6 +37,7 @@ actual fun WebViewScreen(
     modifier: Modifier,
     userAccountTemp: UserAccountTemp?,
     pleromaOauthClientCreds: PleromaOauthClientCreds?,
+    tealVerifier: String?,
     viewModel: WebViewVM,
 ) {
     val title = stringResource(Res.string.login_in_browser)

@@ -67,6 +67,11 @@
     <string name="atproto_login_help">Use an app password from your account provider, not your main password. Your listens and now-playing status are public.</string>
     <string name="musicbrainz_lookup_help">To add MBIDs to your scrobbles, enable MusicBrainz lookup by adding a ListenBrainz account.</string>
     <string name="atproto_create_app_password">Create an app password</string>
+    <string name="teal_browser_login">Sign in with browser</string>
+    <string name="teal_browser_login_privacy">Browser sign in sends your plays through %1$s. An app password sends them directly to your PDS.</string>
+    <string name="teal_sign_in_again">teal.fm sign in ended. Sign in again.</string>
+    <string name="teal_access_denied">teal.fm access denied. Approve the request to sign in.</string>
+    <string name="teal_scope_not_granted">teal.fm sign in needs permission to write plays and status. Approve all requested permissions.</string>
     <string name="parse_error_desc">To always scrobble, turn off this regex rule</string>
     <string name="discord_rpc_album_art_sources">Sources for album art</string>
     <string name="lastfm_now_playing">Last.fm now playing</string>

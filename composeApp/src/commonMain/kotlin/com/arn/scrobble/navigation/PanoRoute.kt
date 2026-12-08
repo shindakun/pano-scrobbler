@@ -206,7 +206,12 @@ sealed interface PanoRoute : NavKey {
         val url: String,
         val userAccountTemp: UserAccountTemp? = null,
         val creds: PleromaOauthClientCreds? = null,
-    ) : PanoRoute
+        // The PKCE verifier of a teal.fm browser sign in. It stays on the device.
+        val tealVerifier: String? = null,
+    ) : PanoRoute {
+        override fun toString() =
+            "WebView(url=$url, userAccountTemp=${userAccountTemp?.type}, tealVerifier=${if (tealVerifier == null) "null" else "***"})"
+    }
 
     @Serializable
     data class OobPleromaAuth(

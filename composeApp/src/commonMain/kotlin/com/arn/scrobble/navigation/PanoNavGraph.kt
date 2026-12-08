@@ -447,6 +447,10 @@ object PanoNavGraph {
             onSetTitleString(route, accountTypeLabel(AccountType.TEALFM))
             com.arn.scrobble.onboarding.TealLoginScreen(
                 onDone = goBack,
+                onBackAndThenNavigate = {
+                    goBack()
+                    navigate(it)
+                },
                 modifier = Modifier.navScrollableColumn()
             )
         }
@@ -468,6 +472,7 @@ object PanoNavGraph {
                 initialUrl = route.url,
                 userAccountTemp = route.userAccountTemp,
                 pleromaOauthClientCreds = route.creds,
+                tealVerifier = route.tealVerifier,
                 onSetTitle = { title -> onSetTitle(route, title) },
                 onBack = goBack,
                 onNavigate = navigate,

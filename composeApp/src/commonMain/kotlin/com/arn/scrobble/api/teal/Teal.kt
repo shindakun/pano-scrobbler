@@ -317,7 +317,33 @@ class Teal internal constructor(
         private val agent get() = "com.arn.scrobble/${BuildKonfig.VER_NAME}"
 
         suspend fun login(identifier: String, appPassword: String): Result<Unit> = result {
-            val session = TealApiClient(TealTransport::withClient).login(identifier, appPassword)
+            addAccount(TealApiClient(TealTransport::withClient).login(identifier, appPassword))
+        }
+
+        /** Exchanges the login code from the browser sign in for a service session. */
+        suspend fun finishBackendLogin(code: String, verifier: String): Result<Unit> = result {
+            val backend = TealBackend(TealTransport::withClient)
+            val session = backend.createSession(BuildKonfig.PANOGO_BASE_URL, code, verifier)
+            try {
+                addAccount(session)
+            } catch (e: Exception) {
+                // Do not leave an unused session on the service.
+                runCatching { backend.deleteSession(checkNotNull(session.backend)) }
+                throw e
+            }
+        }
+
+        /** Ends the service session of a removed account. Errors go to the log only. */
+        internal suspend fun endBackendSession(account: UserAccountSerializable) {
+            if (account.type != AccountType.TEALFM) return
+            val backend = runCatching {
+                TealApiClient.json.decodeFromString<TealSession>(account.authKey).backend
+            }.getOrNull() ?: return
+            result { TealBackend(TealTransport::withClient).deleteSession(backend) }
+                .onFailure { Logger.w { "teal.fm service sign out failed: ${it::class.simpleName}" } }
+        }
+
+        private suspend fun addAccount(session: TealSession) {
             Scrobblables.add(
                 UserAccountSerializable(
                     type = AccountType.TEALFM,

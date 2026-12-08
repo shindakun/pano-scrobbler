@@ -28,11 +28,13 @@ actual fun WebViewScreen(
     modifier: Modifier,
     userAccountTemp: UserAccountTemp?,
     pleromaOauthClientCreds: PleromaOauthClientCreds?,
+    tealVerifier: String?,
     viewModel: WebViewVM,
 ) {
     val webViewClient = remember {
         PanoWebViewClient(
-            disableNavigation = userAccountTemp == null && pleromaOauthClientCreds == null
+            disableNavigation = userAccountTemp == null && pleromaOauthClientCreds == null &&
+                tealVerifier == null
         )
     }
     val loadingStr = stringResource(Res.string.loading)

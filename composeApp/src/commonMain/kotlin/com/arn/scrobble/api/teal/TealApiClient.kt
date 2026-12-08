@@ -17,15 +17,19 @@ import java.io.IOException
 import java.util.UUID
 import kotlin.time.Instant
 
-/** The app password is used only at login; only the returned session is persisted. */
+/**
+ * The app password is used only at login; only the returned session is persisted.
+ * A session with no backend is an app password session. A backend session writes through the sign in service.
+ */
 @Serializable
 internal data class TealSession(
     val did: String,
     val handle: String,
     val pds: String,
-    val accessJwt: String,
-    val refreshJwt: String,
+    val accessJwt: String = "",
+    val refreshJwt: String = "",
     val id: String = UUID.randomUUID().toString(),
+    val backend: TealBackendState? = null,
 ) {
     override fun toString() = "TealSession(did=$did)"
 }
@@ -41,12 +45,18 @@ internal class TealRecordCollisionException : IOException("A different listen al
 internal class TealApiException(val error: String, val status: Int) : IOException(
     when {
         error == "AuthFactorTokenRequired" -> "Use an app password, not your account password."
+        error == "SessionEnded" -> TEAL_SIGN_IN_AGAIN
+        error == "InvalidCode" -> "teal.fm sign in expired. Try again."
+        error == "UpstreamError" -> "The teal.fm sign in service could not reach your PDS. Please try again later."
+        error == "RateLimitExceeded" -> "The teal.fm sign in service is rate limiting requests. Please try again later."
         error in setOf("AuthenticationRequired", "InvalidToken", "ExpiredToken") || status == 401 ->
             "teal.fm session expired or app password rejected. Reconnect in Settings → Accounts using an app password."
         status == 429 -> "Your PDS is rate limiting requests. Please try again later."
         else -> "PDS request failed ($status, ${error.take(80)})."
     }
 )
+
+internal const val TEAL_SIGN_IN_AGAIN = "teal.fm sign in ended. Sign in again."
 
 internal class TealApiClient(
     private val withHttp: suspend (suspend (HttpClient) -> JsonObject) -> JsonObject,
@@ -112,8 +122,10 @@ internal class TealApiClient(
     suspend fun write(collection: String, rkey: String, record: JsonObject, createOnly: Boolean = false): JsonObject {
         val store = checkNotNull(store)
         val initial = store.load()
+        val backend = initial.backend
         val body = buildJsonObject {
-            put("repo", initial.did)
+            // The service sets the repo from its session.
+            if (backend == null) put("repo", initial.did)
             put("collection", collection)
             put("rkey", rkey)
             put("record", record)
@@ -121,7 +133,10 @@ internal class TealApiClient(
             if (createOnly) put("swapRecord", JsonNull)
         }
         suspend fun putRecord(session: TealSession) = try {
-            Result.success(request(session.pds, "com.atproto.repo.putRecord", body, session.accessJwt))
+            Result.success(
+                if (backend != null) TealBackend(withHttp).putRecord(backend, body)
+                else request(session.pds, "com.atproto.repo.putRecord", body, session.accessJwt)
+            )
         } catch (e: TealApiException) {
             Result.failure(e)
         }
@@ -129,7 +144,8 @@ internal class TealApiClient(
         var session = initial
         var attempt = putRecord(session)
         val error = attempt.exceptionOrNull() as? TealApiException
-        if (error?.error == "ExpiredToken" && (error.status == 400 || error.status == 401)) {
+        // The service refreshes its own tokens. Only an app password session refreshes here.
+        if (backend == null && error?.error == "ExpiredToken" && (error.status == 400 || error.status == 401)) {
             session = refresh(initial, store)
             attempt = putRecord(session)
         }

@@ -6,10 +6,14 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -22,6 +26,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.arn.scrobble.BuildKonfig
 import com.arn.scrobble.api.AccountType
 import com.arn.scrobble.api.UserAccountTemp
 import com.arn.scrobble.icons.Icons
@@ -34,6 +39,7 @@ import com.arn.scrobble.ui.VerifyButton
 import com.arn.scrobble.ui.testTagsAsResId
 import com.arn.scrobble.utils.PlatformStuff
 import com.arn.scrobble.utils.Stuff
+import io.ktor.http.Url
 import org.jetbrains.compose.resources.stringResource
 import pano_scrobbler.composeapp.generated.resources.Res
 import pano_scrobbler.composeapp.generated.resources.api_url
@@ -47,6 +53,8 @@ import pano_scrobbler.composeapp.generated.resources.musicbrainz_lookup_help
 import pano_scrobbler.composeapp.generated.resources.password
 import pano_scrobbler.composeapp.generated.resources.pref_token_label
 import pano_scrobbler.composeapp.generated.resources.server_url
+import pano_scrobbler.composeapp.generated.resources.teal_browser_login
+import pano_scrobbler.composeapp.generated.resources.teal_browser_login_privacy
 import pano_scrobbler.composeapp.generated.resources.username
 
 @Composable
@@ -267,6 +275,7 @@ fun PleromaLoginScreen(
 @Composable
 fun TealLoginScreen(
     onDone: () -> Unit,
+    onBackAndThenNavigate: (PanoRoute) -> Unit,
     modifier: Modifier = Modifier,
     viewModel: LoginViewModel = viewModel { LoginViewModel() },
 ) {
@@ -274,6 +283,18 @@ fun TealLoginScreen(
     val appPassword = remember { TextFieldState() }
     val result by viewModel.result.collectAsStateWithLifecycle(null)
     val doLogin = { viewModel.tealLogin(identifier.text.toString(), appPassword.text.toString()) }
+    var browserLoginError by remember { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(Unit) {
+        viewModel.tealBrowserRoute.collect { result ->
+            result.onSuccess {
+                appPassword.edit { replace(0, length, "") }
+                onBackAndThenNavigate(it)
+            }.onFailure {
+                browserLoginError = it.message
+            }
+        }
+    }
 
     Column(
         verticalArrangement = Arrangement.spacedBy(16.dp),
@@ -320,6 +341,30 @@ fun TealLoginScreen(
                 imeAction = ImeAction.Next,
             ),
         )
+
+        // The webview sign in needs a browser. TV users use an app password.
+        if (!PlatformStuff.isTv) {
+            ButtonWithIcon(
+                onClick = {
+                    browserLoginError = null
+                    viewModel.tealBrowserLogin(identifier.text.toString())
+                },
+                text = stringResource(Res.string.teal_browser_login),
+                icon = Icons.OpenInBrowser,
+                modifier = Modifier.testTag("teal_browser_login"),
+                maxLines = 3,
+            )
+            Text(
+                stringResource(
+                    Res.string.teal_browser_login_privacy,
+                    Url(BuildKonfig.PANOGO_BASE_URL).host
+                )
+            )
+            browserLoginError?.let {
+                Text(it, color = MaterialTheme.colorScheme.error)
+            }
+        }
+
         PanoOutlinedSecureTextField(
             appPassword,
             modifier = Modifier.fillMaxWidth().testTag("teal_app_password"),

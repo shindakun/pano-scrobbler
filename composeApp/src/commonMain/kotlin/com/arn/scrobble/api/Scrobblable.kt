@@ -16,11 +16,13 @@ import com.arn.scrobble.api.lastfm.Track
 import com.arn.scrobble.api.lastfm.User
 import com.arn.scrobble.api.listenbrainz.ListenBrainz
 import com.arn.scrobble.api.pleroma.Pleroma
+import com.arn.scrobble.api.teal.Teal
 import com.arn.scrobble.charts.ListeningActivity
 import com.arn.scrobble.charts.TimePeriod
 import com.arn.scrobble.utils.PlatformStuff
 import com.arn.scrobble.utils.Stuff
 import com.arn.scrobble.utils.Stuff.stateInWithCache
+import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 
 
@@ -203,7 +205,9 @@ object Scrobblables {
         get() = all.firstOrNull { it.userAccount.type == currentAccountType.value }
 
     suspend fun deleteAllByType(type: AccountType) {
+        var removedAccounts = emptyList<UserAccountSerializable>()
         PlatformStuff.mainPrefs.updateData {
+            removedAccounts = it.scrobbleAccounts.filter { it.type == type }
             val remainingAccounts = it.scrobbleAccounts.filterNot { it.type == type }
             var currentAccountType = it.currentAccountType
             if (remainingAccounts.find { it.type == currentAccountType } == null) {
@@ -222,10 +226,20 @@ object Scrobblables {
                     it.cookies
             )
         }
+        endTealSessions(removedAccounts)
+    }
+
+    // A teal.fm browser sign in has a session on the service. End it in the background.
+    private fun endTealSessions(accounts: List<UserAccountSerializable>) {
+        accounts.filter { it.type == AccountType.TEALFM }.forEach { account ->
+            Stuff.appScope.launch { Teal.endBackendSession(account) }
+        }
     }
 
     suspend fun add(userAccount: UserAccountSerializable) {
+        var replacedAccounts = emptyList<UserAccountSerializable>()
         PlatformStuff.mainPrefs.updateData {
+            replacedAccounts = it.scrobbleAccounts.filter { it.type == userAccount.type }
             // if same type already exists, remove it first
             val filteredAccounts = it.scrobbleAccounts.filterNot { it.type == userAccount.type }
 
@@ -238,6 +252,7 @@ object Scrobblables {
                 currentAccountType = userAccount.type
             )
         }
+        endTealSessions(replacedAccounts)
     }
 
     private fun accountToScrobblable(userAccount: UserAccountSerializable): Scrobblable {
